@@ -1,2 +1,144 @@
-﻿{{!-- OWNER: frontend-admin — replace this placeholder with the user management page. --}}
-{{> stub}}
+{{!-- User management - search, filter, create and edit accounts. --}}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h2 class="mb-1">User management</h2>
+    <p class="text-secondary mb-0">Find, create and update staff, admin and customer accounts.</p>
+  </div>
+</div>
+
+{{> alerts}}
+
+<div class="card mb-3">
+  <div class="card-body">
+    <form method="GET" action="/admin/users" class="row g-2 align-items-end">
+      <div class="col-md-5">
+        <label class="form-label" for="user-q">Search</label>
+        <input id="user-q" type="search" name="q" class="form-control" value="{{filters.q}}" placeholder="Username, name or phone">
+      </div>
+      <div class="col-md-4">
+        <label class="form-label" for="user-role">Role</label>
+        <select id="user-role" name="role" class="form-select">
+          <option value="">All roles</option>
+          {{#each roles}}
+          <option value="{{this}}" {{selectedIf ../filters.role this}}>{{this}}</option>
+          {{/each}}
+        </select>
+      </div>
+      <div class="col-md-3 d-flex gap-2">
+        <button type="submit" class="btn btn-primary flex-fill">Filter</button>
+        <a href="/admin/users" class="btn btn-outline-secondary">Reset</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-4">
+    <div class="card">
+      <div class="card-header">Create account</div>
+      <div class="card-body">
+        <form method="POST" action="/admin/users" class="row g-3">
+          <div class="col-12">
+            <label class="form-label" for="new-username">Username</label>
+            <input id="new-username" name="username" class="form-control" required>
+          </div>
+          <div class="col-12">
+            <label class="form-label" for="new-password">Password</label>
+            <input id="new-password" name="password" type="password" class="form-control" required>
+          </div>
+          <div class="col-12">
+            <label class="form-label" for="new-name">Name</label>
+            <input id="new-name" name="name" class="form-control" required>
+          </div>
+          <div class="col-12">
+            <label class="form-label" for="new-phone">Phone</label>
+            <input id="new-phone" name="phone" class="form-control" required>
+          </div>
+          <div class="col-12">
+            <label class="form-label" for="new-role">Role</label>
+            <select id="new-role" name="role" class="form-select" required>
+              {{#each roles}}
+              <option value="{{this}}">{{this}}</option>
+              {{/each}}
+            </select>
+          </div>
+          <div class="col-12">
+            <button type="submit" class="btn btn-primary w-100">Create account</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-8">
+    <div class="card">
+      <div class="card-header">Accounts</div>
+      <div class="table-responsive">
+        <table class="table table-striped align-middle mb-0">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Username</th>
+              <th>Role</th>
+              <th>Phone</th>
+              <th class="text-end">Edit</th>
+            </tr>
+          </thead>
+          <tbody>
+            {{#each users}}
+            <tr>
+              <td>{{name}}</td>
+              <td class="font-monospace">{{username}}</td>
+              <td><span class="badge text-bg-light border">{{role}}</span></td>
+              <td>{{phone}}</td>
+              <td class="text-end">
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="collapse" data-bs-target="#edit-{{id}}" aria-expanded="false" aria-controls="edit-{{id}}">Edit</button>
+              </td>
+            </tr>
+            <tr>
+              <td colspan="5" class="p-0 border-0">
+                <div class="collapse" id="edit-{{id}}">
+                  <form method="POST" action="/admin/users/{{id}}" class="row g-2 p-3 bg-light border-top align-items-end">
+                    <div class="col-md-6">
+                      <label class="form-label" for="edit-username-{{id}}">Username</label>
+                      <input id="edit-username-{{id}}" name="username" class="form-control" value="{{username}}" required>
+                    </div>
+                    <div class="col-md-6">
+                      <label class="form-label" for="edit-name-{{id}}">Name</label>
+                      <input id="edit-name-{{id}}" name="name" class="form-control" value="{{name}}" required>
+                    </div>
+                    <div class="col-md-6">
+                      <label class="form-label" for="edit-phone-{{id}}">Phone</label>
+                      <input id="edit-phone-{{id}}" name="phone" class="form-control" value="{{phone}}" required>
+                    </div>
+                    <div class="col-md-6">
+                      <label class="form-label" for="edit-role-{{id}}">Role</label>
+                      <select id="edit-role-{{id}}" name="role" class="form-select" required>
+                        {{#each ../roles}}
+                        <option value="{{this}}" {{selectedIf ../role this}}>{{this}}</option>
+                        {{/each}}
+                      </select>
+                    </div>
+                    <div class="col-md-8">
+                      <label class="form-label" for="edit-password-{{id}}">New password</label>
+                      <input id="edit-password-{{id}}" name="password" type="password" class="form-control" placeholder="Leave blank to keep the current password">
+                    </div>
+                    <div class="col-md-4">
+                      <button type="submit" class="btn btn-primary w-100">Save changes</button>
+                    </div>
+                  </form>
+                </div>
+              </td>
+            </tr>
+            {{else}}
+            <tr>
+              <td colspan="5" class="text-center text-secondary py-4">No users match this filter.</td>
+            </tr>
+            {{/each}}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
