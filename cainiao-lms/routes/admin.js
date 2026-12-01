@@ -8,9 +8,17 @@ const { PACKAGE_STATUSES } = require('../utils/packageStatus');
 const { paginate } = require('../utils/pagination');
 const { countByStatus } = require('../utils/parcels');
 const { trimText } = require('../utils/request');
+const { alignDemoDates } = require('../utils/demoDates');
 
 const router = express.Router();
 const ROLES = ['staff', 'admin', 'customer'];
+
+// Seeded demo data follows the day the console is opened, so the seven-day
+// report never shows an empty chart after the snapshot week has passed.
+router.use((req, res, next) => {
+  alignDemoDates();
+  next();
+});
 
 // Reports use live JSON data but keep the chart itself dependency-free.
 router.get('/reports', (req, res) => {
