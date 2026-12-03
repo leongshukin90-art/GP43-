@@ -1,193 +1,206 @@
-# Cainiao LMS — team project skeleton
+# GP43- (Cainiao LMS) — Download, Deployment & Usage Guide
 
-A runnable full-stack **framework** for the Cainiao Post (Hong Kong) parcel management system.
-The application boots, you can sign in, role guards work, and every unfinished page tells you
-so instead of pretending to work.
+This document describes how to download, deploy, and use the [`leongshukin90-art/GP43-`](https://github.com/leongshukin90-art/GP43-/tree/main) repository (`main` branch), based on the actual codebase under `cainiao-lms/`.
 
-This project is built for a team. The framework is done; the feature modules are the work.
+> **Project Status Note**: The application modules under `cainiao-lms/` are fully implemented across **Auth**, **Staff**, **Customer**, and **Admin** routes and views (through PR #19). No `501 Not Implemented` route stubs remain.
 
-**Version: first hand-off, 2026-10-11.** There is no version control, so every hand-back carries
-its own file list and timestamp. See "Working without version control" in
-`docs/actions_of_roles/README.md`.
+---
 
-## What to read first
+## 1. Overview & Architecture
 
-| If you are | Read |
-| --- | --- |
-| New to the project | this README, then `docs/module-map.md` |
-| About to build a page or a route | `docs/module-map.md` - the frozen paths, fields, and variables |
-| About to start your role | `docs/actions_of_roles/<your-role>/todo.md` |
-| Reviewing someone else's work | `docs/actions_of_roles/qa-config/todo.md` |
+- **Project**: Cainiao LMS (Cainiao Post Hong Kong parcel management system — teaching prototype)
+- **Tech Stack**:
+  - Runtime: Node.js `>= 20`
+  - Backend: Express `^5.1.0`
+  - View Engine: Express Handlebars (`express-handlebars` `^7.1.3`)
+  - Dev Dependency: `nodemon` `^3.1.10`
+- **Data & Authentication Design**:
+  - All records are stored in local JSON files under `cainiao-lms/data/*.json` (no external database).
+  - Authentication state is kept in memory via `global.currentUser` (no cookies, sessions, or JWTs; restarting the server signs everyone out).
+- **Repository Structure**:
+  ```text
+  GP43-/
+  ├── .gitignore                  # Ignores node_modules/, cainiao-lms/data/logs.json, etc.
+  ├── README.md                   # Repository README
+  └── cainiao-lms/                # Main Express application directory
+      ├── app.js                  # Express entry point, Handlebars helpers, and route guards
+      ├── package.json            # Scripts and dependencies
+      ├── data/                   # Seed & runtime JSON data files
+      ├── docs/                   # module-map.md, demo-script.md, acceptance.md, ui-guidelines.md
+      ├── middlewares/            # requireAuth and requireRole guards
+      ├── prototype/              # Standalone browser prototype (cainiao-lms-prototype.html)
+      ├── public/                 # Static CSS and client-side JS
+      ├── routes/                 # auth.js, staff.js, client.js, admin.js
+      ├── utils/                  # JSON I/O, parcel rules, pagination, demo date alignment, etc.
+      └── views/                  # Handlebars (.hbs) templates and shared layouts/partials
+  ```
 
-## Where the design comes from
+---
 
-| Source | What it is |
-| --- | --- |
-| `prototype\cainiao-lms-prototype.html` | The throwaway logic prototype, moved into this project: one file, in-memory, proves the screen flow and the parcel lifecycle. Open it directly in a browser. |
-| `..\cainiao-lms-prototype\` (it does **not** travel with this folder) | The finished reference implementation. Use it to check expected behaviour if you have it. Do not copy it blindly - see **Known issue** below. |
-| `docs/actions_of_roles/` | One work plan per team role. |
+## 2. How to Download
 
-## Quick start
+### Option A: Git Clone (Recommended)
+
+Cloning with Git preserves commit history and allows you to reset demo data easily using `git restore data`:
 
 ```powershell
-cd <the project folder>
+git clone https://github.com/leongshukin90-art/GP43-.git
+cd GP43-\cainiao-lms
+```
+
+### Option B: Download ZIP from GitHub
+
+1. Open [https://github.com/leongshukin90-art/GP43-/tree/main](https://github.com/leongshukin90-art/GP43-/tree/main).
+2. Click the green **`Code`** button -> **`Download ZIP`**.
+3. Extract the archive and enter the **`cainiao-lms`** folder (note that `package.json` is inside `cainiao-lms/`, not the repository root).
+
+---
+
+## 3. How to Deploy & Run
+
+### 3.1 Prerequisites
+
+- **Node.js `>= 20`** (`package.json` specifies `"node": ">=20"`)
+- **npm** (included with Node.js)
+
+### 3.2 Install Dependencies & Verify
+
+Run inside the `cainiao-lms/` directory:
+
+```powershell
+cd cainiao-lms
 npm install
+```
+
+> **Windows PowerShell Note**: If PowerShell execution policy blocks `npm.ps1` (`running scripts is disabled`), use `npm.cmd` instead or run in Command Prompt (`cmd`):
+> ```powershell
+> npm.cmd install
+> npm.cmd run check
+> ```
+
+Run syntax and JSON validation checks before starting:
+
+```powershell
+# Verify JavaScript syntax of core entry and route files
+npm run check
+
+# Verify all JSON files in data/ parse cleanly
+node -e "for (const f of ['config','users','packages','shelves','notifications','tracking','exceptions','logs']) { const p = 'data/' + f + '.json'; if (require('fs').existsSync(p)) { JSON.parse(require('fs').readFileSync(p, 'utf8')); console.log(f + ' valid'); } }"
+```
+
+### 3.3 Start the Server
+
+#### Development Mode (Auto-reload)
+```powershell
 npm run dev
 ```
+Runs `nodemon app.js`. `nodemonConfig` in `package.json` watches code/view files while ignoring `data/**` and `node_modules/**`, so data writes do not restart the server or clear `global.currentUser`.
 
-Open <http://localhost:3000>.
+#### Standard / Production-style Start
+```powershell
+npm start
+```
+Runs `node app.js`.
 
-| Role | Username | Password |
-| --- | --- | --- |
-| Station staff | `staff01` | `123456` |
-| Administrator | `admin01` | `123456` |
-| Customer | `cust01` | `123456` |
+#### Custom Port (Optional)
+The server defaults to port **`3000`**. Override it via the `PORT` environment variable:
 
-The login page carries one **quick sign-in button per role** (`staff`, `admin`, `customer`). They post to the prototype helper `POST /demo/login`, which skips the password check and is restricted to the three usernames listed below. Delete that route and the quick sign-in box in `views/auth/login.hbs` before this project is used for anything real.
+```powershell
+$env:PORT = 8080
+npm start
+```
 
-Authentication keeps the signed-in user in the `global.currentUser` variable.
-Restarting the server signs everyone out. No cookie, session, JWT, or database is used.
-
-## Already built — treat as shared infrastructure
-
-Change these only when the manager says so, because everyone depends on them.
-
-| Path | What it does |
-| --- | --- |
-| `app.js` | Boots Express, registers the view engine, helpers, guards, routers, and the 404 / 500 pages. |
-| `routes/auth.js` | Real, working login and logout. |
-| `middlewares/auth.js`, `middlewares/role.js` | `requireAuth` and `requireRole`. Every role group is already guarded. |
-| `utils/db.js` | `readJson` / `writeJson` for the `data/` files. |
-| `utils/id.js`, `utils/date.js`, `utils/logger.js`, `utils/navigation.js`, `utils/pagination.js`, `utils/packageStatus.js`, `utils/request.js` | Shared helpers: IDs and pickup codes, Hong Kong dates, the audit log, role homes, page slicing, the status vocabulary, and form trimming. |
-| `views/layouts/`, `views/partials/`, `views/error.hbs`, `views/auth/login.hbs` | Shared shell, navigation, alerts, error page, login page. |
-| `data/*.json` | Seed data: 3 users, 5 shelves, 10 parcels, tracking events, notifications, exceptions, logs, config. |
-| `public/css/style.css`, `public/js/main.js` | Base styles and the `data-confirm` form guard. |
-
-## What the team builds
-
-Every route in `routes/staff.js`, `routes/client.js`, and `routes/admin.js` currently answers
-**HTTP 501 Not Implemented** and renders the page stub. The route path and the template name are
-already correct, so implementing a page means replacing one `stubPage(...)` call with the real
-handler and filling in the `.hbs` file.
-
-| Module | Route file | Views | Owner |
-| --- | --- | --- | --- |
-| Authentication | `routes/auth.js` (working) | `views/auth/login.hbs` | backend-auth |
-| Staff workflows | `routes/staff.js` | `views/staff/*.hbs` | backend-parcel + frontend-staff |
-| Customer portal | `routes/client.js` | `views/client/*.hbs` | backend-parcel + frontend-customer |
-| Admin console | `routes/admin.js` | `views/admin/*.hbs` | backend-admin + frontend-admin |
-| Parcel domain rules | `utils/parcels.js` (stub) | — | backend-parcel |
-| Exceptions | `routes/staff.js` exception routes | `views/staff/exceptions.hbs` | backend-admin + frontend-staff |
-
-See `docs/module-map.md` for the per-page detail and the definition of done.
-
-## Route contract
-
-These paths are frozen. Keep them unless the manager approves a change, because other people
-link to them and post forms to them.
-
-### Authentication (public)
-
-- `GET /login` — form, including the three one-click demo buttons
-- `POST /login` — fields `username`, `password`
-- `POST /demo/login` — **prototype helper**: signs in a listed demo account with no password, field `username`
-- `GET /logout`
-
-### Staff (`/staff`, role `staff`)
-
-- `GET /dashboard`
-- `GET /packages` — query `q`, `status`, `type`, `page`
-- `GET /packages/create`
-- `POST /packages`
-- `POST /packages/batch`
-- `GET /packages/:id`
-- `POST /packages/:id/shelf`
-- `POST /packages/:id/notify`
-- `POST /packages/:id/pickup`
-- `GET /shelves`
-- `POST /shelves`
-- `POST /shelves/:id/status`
-- `GET /exceptions`
-- `POST /exceptions`
-- `POST /exceptions/:id/resolve`
-
-### Customer (`/my`, role `customer`)
-
-- `GET /packages` — query `q`, `status`, `page`
-- `GET /packages/:id`
-- `GET /notifications`
-
-### Administrator (`/admin`, role `admin`)
-
-- `GET /reports`
-- `GET /users`
-- `POST /users`
-- `POST /users/:id`
-- `GET /logs` — query `q`, `action`, `page`
-- `GET /config`
-- `POST /config`
-
-## Domain rules
-
-- Roles: `staff`, `admin`, `customer`
-- Parcel statuses: `Arrived`, `Shelved`, `Notified`, `Picked Up`, `Exception`
-- Shelf statuses: `Active`, `Maintenance`
-- Exception statuses: `Open`, `Resolved`
-- Parcel types: `Parcel`, `Document`, `Fragile`, `Bulky`, `Cold Chain`
-
+Once running, the console prints:
 ```text
-Arrived -> Shelved -> Notified -> Picked Up
-                   \-> Exception -> back to the previous status, or Arrived
+Cainiao LMS running at http://localhost:3000
 ```
+Open **http://localhost:3000** in your browser.
 
-The vocabulary and the transition predicates live in `utils/packageStatus.js`. Put new
-status rules there instead of repeating them in three route files.
+#### Standalone UI Prototype (No Server Required)
+To view the original single-file in-memory prototype directly in a browser, open:
+`cainiao-lms/prototype/cainiao-lms-prototype.html`
 
-## Team map
+### 3.4 Production Limitations to Know
 
-| # | Role | Plan |
-| --- | --- | --- |
-| 1 | Project manager / requirements | `docs/actions_of_roles/manager/todo.md` |
-| 2 | UI/UX designer | `docs/actions_of_roles/ui/todo.md` |
-| 3 | Frontend A — staff pages | `docs/actions_of_roles/frontend-staff/todo.md` |
-| 4 | Frontend B — customer pages | `docs/actions_of_roles/frontend-customer/todo.md` |
-| 5 | Frontend C — admin pages | `docs/actions_of_roles/frontend-admin/todo.md` |
-| 6 | Backend A — app foundation and auth | `docs/actions_of_roles/backend-auth/todo.md` |
-| 7 | Backend B — parcels, shelves, notifications | `docs/actions_of_roles/backend-parcel/todo.md` |
-| 8 | Backend C — exceptions, reports, logs, config | `docs/actions_of_roles/backend-admin/todo.md` |
-| 9 | QA / configuration management | `docs/actions_of_roles/qa-config/todo.md` |
+Per `cainiao-lms/docs/acceptance.md` and `routes/auth.js`, this codebase is a teaching prototype. Before any real-world deployment, address these limitations:
+1. **Single-user in-memory auth**: `global.currentUser` holds only one signed-in user per Node process; restarting signs everyone out, and concurrent multi-user sessions are not isolated.
+2. **Plain-text passwords**: Credentials in `data/users.json` are stored in plain text.
+3. **Passwordless demo route**: `POST /demo/login` and the quick sign-in buttons in `views/auth/login.hbs` bypass password checks for the three demo accounts and must be removed before real use.
+4. **No file locking**: Concurrent writes to `data/*.json` have no concurrency control.
 
-## Project rules
+---
 
-1. One person owns one file. Your role plan lists yours; do not edit another owner's file without telling them first.
-2. Keep the application runnable after every merge. `npm run check` must pass.
-3. No database, Docker, TypeScript, frontend framework, chart library, cookie, session, or JWT.
-4. English for all software text, comments, JSON values, and documentation.
-5. Never hand back `node_modules/`. Share the project folder without it.
-6. Never hand back broken demo data. The default state keeps 3 users, 5 shelves, and 10 sample parcels.
-7. A task is not done until the owner writes the exact checks they ran and the result.
+## 4. How to Use
 
-## Checks
+### 4.1 Demo Accounts & Sign-in
+
+Three demo accounts are seeded (all use password **`123456`**). The `/login` page also provides one-click quick sign-in buttons for each role:
+
+| Role | Username | Password | Name | Landing Page |
+| --- | --- | --- | --- | --- |
+| Station Staff (`staff`) | `staff01` | `123456` | Wong Ka Ming | `/staff/dashboard` |
+| Administrator (`admin`) | `admin01` | `123456` | Lee Mei Ling | `/admin/reports` |
+| Customer (`customer`) | `cust01` | `123456` | Chan Tai Man | `/my/packages` |
+
+> **Access Control**: Routes are protected by `requireAuth` and `requireRole`. Unauthenticated requests redirect to `/login`, and accessing another role's route (e.g., a customer opening `/staff/dashboard`) returns **HTTP 403**.
+
+---
+
+### 4.2 Features by Role
+
+#### A. Station Staff (`staff`) — `/staff/*`
+1. **Dashboard (`GET /staff/dashboard`)**: View total parcel count, status summary counts, active shelf count, and recent arrivals.
+2. **Parcel List & Detail (`GET /staff/packages`, `GET /staff/packages/:id`)**: Search by tracking number, recipient name, phone, or pickup code, and filter by status and type (filters persist across pagination).
+3. **Receive Parcels (`GET /staff/packages/create`)**:
+   - **Single intake (`POST /staff/packages`)**: Creates a parcel with status `Arrived` (rejects missing required fields or duplicate tracking numbers).
+   - **Batch intake (`POST /staff/packages/batch`)**: Select one customer for the batch, then enter one parcel per line using `|` or `,` as the separator across 5 fields:
+     ```text
+     trackingNo | recipientName | recipientPhone | weight | type
+     ```
+     Example: `CAINIAO-HK-3001 | Chan Tai Man | +852 9000 0001 | 1.8 | Parcel`
+     (Invalid or duplicate rows are skipped and summarized after redirect.)
+4. **Parcel Lifecycle Actions**:
+   - **Place on shelf (`POST /staff/packages/:id/shelf`)**: Assigns an `Arrived` parcel to an `Active` shelf with free capacity, changes status to `Shelved`, and generates a unique 6-digit pickup code.
+   - **Generate notification (`POST /staff/packages/:id/notify`)**: Transitions a `Shelved` parcel to `Notified` and creates a notification using `config.notificationTemplate`.
+   - **Confirm pickup (`POST /staff/packages/:id/pickup`)**: Transitions a `Notified` parcel to `Picked Up` and frees the shelf slot.
+5. **Shelves (`GET /staff/shelves`)**: Create shelves (code, cabinet, positive capacity) and toggle status between `Active` and `Maintenance` (occupied shelves cannot be set to `Maintenance`).
+6. **Exceptions (`GET /staff/exceptions`)**: Report issues on `Arrived`, `Shelved`, or `Notified` parcels (sets status to `Exception` and frees any shelf slot). Resolving (`POST /staff/exceptions/:id/resolve`) restores the previous status if shelf capacity is still available, or falls back to `Arrived` and clears the pickup code.
+
+#### B. Customer (`customer`) — `/my/*`
+1. **My Parcels (`GET /my/packages`)**: Lists only parcels belonging to the signed-in customer (`customerId`), with tracking number search and status filtering.
+2. **Parcel Detail (`GET /my/packages/:id`)**: Displays the 6-digit pickup code and tracking timeline (newest first). Accessing another customer's parcel returns `403`.
+3. **Notifications (`GET /my/notifications`)**: Lists pickup notifications for the signed-in customer with links to the corresponding parcels.
+
+#### C. Administrator (`admin`) — `/admin/*`
+1. **Reports (`GET /admin/reports`)**: Displays total parcels, ready-for-pickup count, total weight, status/type breakdowns, and a 7-day Hong Kong calendar (`Asia/Hong_Kong`) inbound bar chart. `alignDemoDates()` automatically shifts seed dates to match the current day so the chart remains populated.
+2. **User Management (`GET /admin/users`)**: Search/filter users, create accounts (`POST /admin/users`), and update accounts (`POST /admin/users/:id`; leaving the password field blank keeps the existing password).
+3. **Operation Logs (`GET /admin/logs`)**: Search and filter audit entries (`LOGIN`, `LOGOUT`, intake, shelf, exception, etc.) stored locally in `data/logs.json` (git-ignored).
+4. **Configuration (`GET /admin/config`)**: Update `siteName` (reflected in the navbar), `siteCode`, `address`, `phone`, `notificationTemplate` (supports `{{name}}`, `{{trackingNo}}`, `{{siteName}}`, `{{pickupCode}}`), and `language`.
+
+---
+
+### 4.3 Parcel Lifecycle & Types Reference
+
+- **Normal Flow**: `Arrived` -> `Shelved` -> `Notified` -> `Picked Up`
+- **Exception Flow**: `Arrived` / `Shelved` / `Notified` -> `Exception` -> restored to previous status or `Arrived`
+- **Supported Types**: `Parcel`, `Document`, `Fragile`, `Bulky`, `Cold Chain`
+
+---
+
+### 4.4 Resetting Demo Data
+
+To restore the default seed state (3 users, 5 shelves, 10 sample parcels) and clear runtime logs, run inside `cainiao-lms/`:
 
 ```powershell
-npm run check
+cd cainiao-lms
+git restore data
+Remove-Item data\logs.json -ErrorAction SilentlyContinue
 ```
 
-Validates the JSON data files:
+---
 
-```powershell
-node -e "for (const f of ['config','users','packages','shelves','notifications','tracking','exceptions','logs']) { JSON.parse(require('fs').readFileSync('data/' + f + '.json', 'utf8')); console.log(f + ' valid'); }"
-```
+### Additional Project Documentation
 
-## Known issue in the reference implementation
-
-The reference implementation, if you have it next door, has a broken login in
-`..\cainiao-lms-prototype\routes\auth.js`: the line
-`const user = users.find(...)` sits behind a `//` comment on the previous line, so
-`POST /login` throws `ReferenceError: user is not defined`. This project ships a clean
-`routes/auth.js` instead, so sign-in works from the start. Fix the reference before using it
-as a behaviour reference for authentication.
-
-## Version control
-The repository's `.gitignore` lists `node_modules/`, so anyone who updates the project with
-`git clone` and `git push` will not upload the `node_modules/` folder installed on their own machine.
+- Architecture & frozen route contracts: `cainiao-lms/docs/module-map.md`
+- 5–8 minute walkthrough script: `cainiao-lms/docs/demo-script.md`
+- Full feature acceptance checklist: `cainiao-lms/docs/acceptance.md`
